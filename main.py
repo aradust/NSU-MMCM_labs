@@ -1,740 +1,510 @@
-import os
-
+# Современные методы вычислительной математики и механики, 1 семестр, 2021 г.
+# Лабораторная работа 2. Методы решения бигармонических уравнений: Метод КНК.
+# Решение задачи через глобальную СЛАУ.
+###########################
 import numpy as np
-from matplotlib import pyplot as plt
-import time
-from scipy.sparse.linalg import cg, LinearOperator
+import math
 
-# ------------------- Полиномы -------------------
-def polynomial(n, x, kind):
-    if kind == 'monom':
-        return x**n
-    elif kind == 'Chebyshev':
-        if n == 0: return 1
-        elif n == 1: return x
-        else: return 2*x*polynomial(n-1, x, kind) - polynomial(n-2, x, kind)
-    elif kind == 'Legendre':
-        if n == 0: return 1
-        elif n == 1: return x
-        else: return ((2*n - 1)/n) * x*polynomial(n-1, x, kind) - ((n-1)/n)*polynomial(n-2, x, kind)
+#Базис: Chebyshev или Monoms
+Basis = 'Monoms'
+N_degree = 5 # степень аппроксимирующего полинома
+N_colloc = N_degree + 1 # количество точек коллокации
+N_eq = N_colloc + 4 # Количество уравнений в локальной матрице
 
-# ------------------- Создание матрицы -------------------
-def set_matrix(n, data, kind):
-    A = np.zeros((len(data), n+1))
-    b = np.zeros(len(data))
-    for i in range(len(data)):
-        for j in range(n+1):
-            A[i,j] = polynomial(j, data[i,0], kind)
-        b[i] = data[i,1]
-    return A, b
+X0 = 0.0
+X1 = 1.0
+if(Basis == 'Monoms'):
+    y_ = np.linspace(-1., 1., N_colloc+2)
 
-# ------------------- График -------------------
-def plot_graphics(data, approx, n, method_name):
-    plt.figure(figsize=(10,6))
-    plt.plot(data[:,0], data[:,1], 'bo', label='Данные')
-    plt.plot(data[:,0], approx, 'r-', label=f'{method_name}, n={n}')
-    plt.xlabel('σ',fontsize=16)
-    plt.ylabel('ε',fontsize=16)
-    plt.title(f'Аппроксимация методом {method_name}')
+# функция нагрузки
+def f(x):
+    return (x**4 + 14*x**3 + 49*x**2 + 32*x - 12)*np.exp(x)
+
+# Точное решение
+def u_exact(x):
+    u = x**2*(1-x)**2*math.exp(x)
+    return u
+
+def boundary_func(x):
+    return 0
+
+def der_boundary_func(x):
+    return 0
+
+def polynomial(degree, y):
+    if (Basis == 'Monoms'):
+        return y ** degree
+
+def der1_polynomial(degree, y):
+    if (Basis == 'Monoms'):
+        if (degree >= 1):
+            return degree * y ** (degree - 1)
+        else:
+            return 0
+
+def der2_polynomial(degree, y):
+    if (Basis == 'Monoms'):
+        if (degree >= 2):
+            return degree * (degree - 1) * y ** (degree - 2)
+        else:
+            return 0
+
+def der3_polynomial(degree, y):
+    if (Basis == 'Monoms'):
+        if (degree >= 3):
+            return degree * (degree - 1) * (degree - 2) * y ** (degree - 3)
+        else:
+            return 0
+
+def der4_polynomial(degree, y):
+    if (Basis == 'Monoms'):
+        if (degree >= 4):
+            return degree * (degree - 1) * (degree - 2) * (degree - 3) * y ** (degree - 4)
+        else:
+            return 0
+
+# Вычисление решения по найденным коэффициентам
+def u(x, Matrix, GlobalNodes):
+    # переход в локальную систему
+    h = (GlobalNodes[1] - GlobalNodes[0]) / 2
+
+    if (x == X0):
+        cell_id = 0
+    elif (x == X1):
+        cell_id = len(GlobalNodes) - 2
+    else:
+        cell_id = int(x // (2 * h))
+
+    x_c = (GlobalNodes[cell_id] + GlobalNodes[cell_id + 1]) / 2
+    y = (x - x_c) / h  # перешли в локальную систему в нужной ячейке
+    # вычисляем значение искомой функции в точке y
+    ans = sum([Matrix[cell_id, i] * polynomial(i, y) for i in range(N_degree + 1)])
+    return ans
+
+
+def qr_householder(A):
+    A = A.copy()
+    m, n = A.shape
+    Q = np.eye(m)
+
+    for k in range(n):
+        x = A[k:, k]
+        norm_x = np.linalg.norm(x)
+        if norm_x == 0:
+            continue
+        v = x.copy()
+        v[0] += np.copysign(norm_x, x[0])
+        v /= np.linalg.norm(v)
+
+        # обновляем нижнюю-right часть
+        A[k:, k:] -= 2 * np.outer(v, v @ A[k:, k:])
+        # обновляем Q полностью
+        Q[k:, :] -= 2 * np.outer(v, v @ Q[k:, :])
+
+    R = np.triu(A[:n, :])
+    Q = Q.T[:, :n]  # оставляем только m×n часть Q
+    return Q, R
+
+def set_Global_Matrix(N_cells, GlobalNodes):
+    GlobalMatrix = np.zeros((N_eq * N_cells, (N_degree + 1) * N_cells))
+    GlobalVector = np.zeros(N_eq * N_cells)
+
+    step = GlobalNodes[1] - GlobalNodes[0]
+
+    # Уравнения в левой ячейке
+    # граничные условия
+    GlobalMatrix[0, 0:N_degree + 1] = [polynomial(j, y_[0]) for j in range(N_degree + 1)]
+    GlobalMatrix[1, 0:N_degree + 1] = [der1_polynomial(j, y_[0]) for j in range(N_degree + 1)]
+    GlobalVector[0] = boundary_func(X0)
+    GlobalVector[1] = (step / 2) * der_boundary_func(X0)
+
+    # условия согласования
+    GlobalMatrix[N_eq - 2, 0:N_degree + 1] = [polynomial(j, y_[-1]) + der1_polynomial(j, y_[-1]) for j in
+                                              range(N_degree + 1)]
+    GlobalMatrix[N_eq - 1, 0:N_degree + 1] = [der2_polynomial(j, y_[-1]) + der3_polynomial(j, y_[-1]) for j in
+                                              range(N_degree + 1)]
+    GlobalVector[N_eq - 2] = 0
+    GlobalVector[N_eq - 1] = 0
+    GlobalMatrix[N_eq - 2, 1 * (N_degree + 1): 2 * (N_degree + 1)] = [
+        -(polynomial(j, y_[0]) + der1_polynomial(j, y_[0])) for j in range(N_degree + 1)]
+    GlobalMatrix[N_eq - 1, 1 * (N_degree + 1): 2 * (N_degree + 1)] = [
+        - (der2_polynomial(j, y_[0]) + der3_polynomial(j, y_[0])) for j in range(N_degree + 1)]
+
+    # условия коллокации
+    xc = (GlobalNodes[0] + GlobalNodes[1]) / 2
+    x = np.array([y_[i] * step / 2 + xc for i in range(1, N_colloc + 1)])
+    for i in range(2, N_colloc + 2):
+        GlobalMatrix[i][4:N_degree + 1] = [der4_polynomial(j, y_[i - 1]) for j in range(4, N_degree + 1)]
+        # правая часть в точках коллокации
+    GlobalVector[2: N_colloc + 2] = (step / 2) ** 4 * f(x)
+
+    # Уравнения в правой ячейке
+    index = (N_cells - 1) * N_eq
+    index_row = (N_cells - 1) * (N_degree + 1)
+    # условия согласования
+    GlobalMatrix[index, index_row + 0: index_row + N_degree + 1] = [polynomial(j, y_[0]) - der1_polynomial(j, y_[0]) for
+                                                                    j in range(N_degree + 1)]
+    GlobalMatrix[index + 1, index_row + 0: index_row + N_degree + 1] = [
+        der2_polynomial(j, y_[0]) - der3_polynomial(j, y_[0]) for j in range(N_degree + 1)]
+    GlobalVector[index + 0] = 0
+    GlobalVector[index + 1] = 0
+    GlobalMatrix[index, index_row - 1 * (N_degree + 1): index_row - 0 * (N_degree + 1)] = [
+        -(polynomial(j, y_[-1]) - der1_polynomial(j, y_[-1])) for j in range(N_degree + 1)]
+    GlobalMatrix[index + 1, index_row - 1 * (N_degree + 1): index_row - 0 * (N_degree + 1)] = [
+        - (der2_polynomial(j, y_[-1]) - der3_polynomial(j, y_[-1])) for j in range(N_degree + 1)]
+
+    # краевые условия
+    GlobalMatrix[index + N_eq - 2, index_row + 0: index_row + N_degree + 1] = [polynomial(j, y_[-1]) for j in
+                                                                               range(N_degree + 1)]
+    GlobalMatrix[index + N_eq - 1, index_row + 0: index_row + N_degree + 1] = [der1_polynomial(j, y_[-1]) for j in
+                                                                               range(N_degree + 1)]
+    GlobalVector[index + N_eq - 2] = boundary_func(X1)
+    GlobalVector[index + N_eq - 1] = (step / 2) * der_boundary_func(X1)
+
+    step = GlobalNodes[1] - GlobalNodes[0]
+    # условия коллокации
+    xc = (GlobalNodes[N_cells - 1] + GlobalNodes[N_cells]) / 2
+    x = np.array([y_[i] * step / 2 + xc for i in range(1, N_colloc + 1)])
+    for i in range(2, N_colloc + 2):
+        GlobalMatrix[index + i][index_row + 4:index_row + N_degree + 1] = [der4_polynomial(j, y_[i - 1]) for j in
+                                                                           range(4, N_degree + 1)]
+        # правая часть в точках коллокации
+    GlobalVector[index + 2:index + N_colloc + 2] = (step / 2) ** 4 * f(x)
+
+    # Уравнения во внутренних ячейках
+    for i_cell in range(1, N_cells - 1):
+        index = (i_cell) * N_eq
+        index_row = (i_cell) * (N_degree + 1)
+
+        # условия согласования
+        GlobalMatrix[index, index_row + 0: index_row + N_degree + 1] = [polynomial(j, y_[0]) - der1_polynomial(j, y_[0])
+                                                                        for j in range(N_degree + 1)]
+        GlobalMatrix[index + 1, index_row + 0: index_row + N_degree + 1] = [
+            der2_polynomial(j, y_[0]) - der3_polynomial(j, y_[0]) for j in range(N_degree + 1)]
+        GlobalVector[index + 0] = 0
+        GlobalVector[index + 1] = 0
+        GlobalMatrix[index, index_row - 1 * (N_degree + 1): index_row - 0 * (N_degree + 1)] = [
+            -(polynomial(j, y_[-1]) - der1_polynomial(j, y_[-1])) for j in range(N_degree + 1)]
+        GlobalMatrix[index + 1, index_row - 1 * (N_degree + 1): index_row - 0 * (N_degree + 1)] = [
+            - (der2_polynomial(j, y_[-1]) - der3_polynomial(j, y_[-1])) for j in range(N_degree + 1)]
+
+        # условия согласования
+        GlobalMatrix[index + N_eq - 2, index_row + 0: index_row + N_degree + 1] = [
+            polynomial(j, y_[-1]) + der1_polynomial(j, y_[-1]) for j in range(N_degree + 1)]
+        GlobalMatrix[index + N_eq - 1, index_row + 0: index_row + N_degree + 1] = [
+            der2_polynomial(j, y_[-1]) + der3_polynomial(j, y_[-1]) for j in range(N_degree + 1)]
+        GlobalVector[index + N_eq - 2] = 0
+        GlobalVector[index + N_eq - 1] = 0
+        GlobalMatrix[index + N_eq - 2, index_row + 1 * (N_degree + 1): index_row + 2 * (N_degree + 1)] = [
+            -(polynomial(j, y_[0]) + der1_polynomial(j, y_[0])) for j in range(N_degree + 1)]
+        GlobalMatrix[index + N_eq - 1, index_row + 1 * (N_degree + 1): index_row + 2 * (N_degree + 1)] = [
+            - (der2_polynomial(j, y_[0]) + der3_polynomial(j, y_[0])) for j in range(N_degree + 1)]
+
+        step = GlobalNodes[1] - GlobalNodes[0]
+        # условия коллокаций
+        # правая часть в точках коллокации
+        xc = (GlobalNodes[i_cell] + GlobalNodes[i_cell + 1]) / 2
+        x = np.array([y_[i] * step / 2 + xc for i in range(1, N_colloc + 1)])
+        for i in range(2, N_colloc + 2):
+            GlobalMatrix[index + i][index_row + 4:index_row + N_degree + 1] = [der4_polynomial(j, y_[i - 1]) for j in
+                                                                               range(4, N_degree + 1)]
+        GlobalVector[index + 2:index + N_colloc + 2] = (step / 2) ** 4 * f(x)
+    return GlobalMatrix, GlobalVector
+
+def Global_matrix_solution(N_cells):
+    step = (X1 - X0) / N_cells
+    # Создаем массив узлов (границы ячеек)
+    GlobalNodes = np.linspace(X0, X1, N_cells + 1, endpoint=True)
+
+    GlobalMatrix, GlobalVector = set_Global_Matrix(N_cells, GlobalNodes)
+
+    Q, R = qr_householder(GlobalMatrix)
+    ans = np.dot(np.linalg.inv(R), np.dot(Q.T, GlobalVector))
+
+    CoeffMatrix = np.zeros((N_cells, N_degree + 1))
+
+    for i in range(N_cells):
+        CoeffMatrix[i] = ans[i * (N_degree + 1):(i + 1) * (N_degree + 1)]
+
+    Cond_A = np.linalg.cond(GlobalMatrix)
+
+    return CoeffMatrix, GlobalNodes, Cond_A, GlobalMatrix, GlobalVector
+
+
+# Отрисовка решения
+def plot_solution(Solution):
+    # достаточно мелкая сетка, для сравнения решений и отрисовки
+    X_cor = np.arange(X0, X1, 0.01)
+    # значение численного решения сетке
+    u_ = np.array([u(i, Solution[0], Solution[1]) for i in X_cor])
+    # значение точного решения на сетке
+    u_ex = np.array([u_exact(i) for i in X_cor])
+    # рисуем численное решение
+    plt.plot(X_cor, u_, 'r-', label='num')
+    # рисуем точное решение
+    plt.plot(X_cor, u_ex, 'b--', label='exact')
     plt.legend()
-    plt.grid(True)
     plt.show()
 
-def create_folders():
-    folders = ['graphics', 'tables', 'latex_report']
-    for folder in folders:
-        if not os.path.exists(folder):
-            os.makedirs(folder)
-    print("Папки 'graphics', 'tables' и 'latex_report' созданы")
+def absolute_error(CoeffMatrix, GlobalNodes, u_exact, Qj=100):
+    N_cells = CoeffMatrix.shape[0]
+    Ea = 0.0
+    for j in range(N_cells):
+        # 100 равномерно распределенных точек внутри ячейки, исключая правый конец
+        xj = np.linspace(GlobalNodes[j], GlobalNodes[j+1], Qj, endpoint=False)
+        uhj = np.array([u(x, CoeffMatrix, GlobalNodes) for x in xj])
+        uexj = np.array([u_exact(x) for x in xj])
+        max_err_cell = np.max(np.abs(uhj - uexj))
+        if max_err_cell > Ea:
+            Ea = max_err_cell
+    return Ea
 
-def save_graphics(data, approx, n, method_name, data_file):
-    plt.figure(figsize=(10, 6))
-    plt.plot(data[:, 0], data[:, 1], 'bo', label='Data')
-    plt.plot(data[:, 0], approx, 'r-', label=f'{method_name}, n={n}')
-    plt.xlabel('σ', fontsize=16)
-    plt.ylabel('ε', fontsize=16)
-    plt.title(f'Approximation by {method_name}',fontdict={'fontsize': 22})
+
+def relative_error(CoeffMatrix, GlobalNodes, u_exact, Qj=100):
+    N_cells = CoeffMatrix.shape[0]
+    max_abs_diff = 0.0
+    max_uex = 0.0
+    for j in range(N_cells):
+        xj = np.linspace(GlobalNodes[j], GlobalNodes[j+1], Qj, endpoint=False)
+        uhj = np.array([u(x, CoeffMatrix, GlobalNodes) for x in xj])
+        uexj = np.array([u_exact(x) for x in xj])
+        max_diff_cell = np.max(np.abs(uhj - uexj))
+        max_abs_cell = np.max(np.abs(uexj))
+        if max_diff_cell > max_abs_diff:
+            max_abs_diff = max_diff_cell
+        if max_abs_cell > max_uex:
+            max_uex = max_abs_cell
+    return max_abs_diff / max_uex
+
+
+import time
+from prettytable import PrettyTable
+
+# последовательность сеток
+mesh_sequence = [5, 10, 20, 40, 80, 160]
+
+# массивы для хранения результатов
+Solution_array = []
+error_abs = []
+error_rel = []
+cond_global = []
+tsol_list = []
+
+for K in mesh_sequence:
+    start_time = time.time()
+
+    # решаем глобальную СЛАУ
+    CoeffMatrix, GlobalNodes, Cond_A, GlobalMatrix, GlobalVector = Global_matrix_solution(K)
+    tsol = time.time() - start_time
+
+    # сохраняем решение
+    Solution_array.append((CoeffMatrix, GlobalNodes))
+
+    # вычисляем ошибки
+    Ea = absolute_error(CoeffMatrix, GlobalNodes, u_exact)
+    Er = relative_error(CoeffMatrix, GlobalNodes, u_exact)
+    error_abs.append(Ea)
+    error_rel.append(Er)
+
+    # число обусловленности
+    cond_global.append(Cond_A)
+
+    tsol_list.append(tsol)
+    print(f"K={K}, tsol={tsol:.3f} s, abs_error={Ea:.3e}, rel_error={Er:.3e}, Cond_global={Cond_A:.3e}")
+
+# вычисляем порядок сходимости
+order_abs = [0]
+order_rel = [0]
+for i in range(1, len(error_abs)):
+    order_abs.append(np.log2(error_abs[i - 1] / error_abs[i]))
+    order_rel.append(np.log2(error_rel[i - 1] / error_rel[i]))
+
+import os
+import numpy as np
+import matplotlib.pyplot as plt
+from prettytable import PrettyTable
+
+# --- Создаём папки ---
+os.makedirs("graphics", exist_ok=True)
+os.makedirs("tables", exist_ok=True)
+os.makedirs("report", exist_ok=True)
+
+# --- Сохраняем графики для каждой сетки ---
+for idx, K in enumerate(mesh_sequence):
+    CoeffMatrix, GlobalNodes = Solution_array[idx]
+    X_cor = np.linspace(X0, X1, 500)
+    u_num = np.array([u(x, CoeffMatrix, GlobalNodes) for x in X_cor])
+    u_ex = np.array([u_exact(x) for x in X_cor])
+
+    plt.figure(figsize=(6, 4))
+    plt.plot(X_cor, u_num, 'r-', label='Численное решение')
+    plt.plot(X_cor, u_ex, 'b--', label='Точное решение')
+    plt.title(f'Решение на сетке K={K}')
+    plt.xlabel('x',fontsize=16)
+    plt.ylabel('w(x)',fontsize=16)
     plt.legend()
     plt.grid(True)
-    plt.legend()
-    plt.grid(True)
+    plt.tight_layout()
+    plt.savefig(f"graphics/solution_{K}.png")
+    plt.close()
 
-    # Формируем имя файла
-    data_basename = os.path.basename(data_file).replace('.txt', '')
-    filename = f"graphics/{data_basename}_{method_name}_n{n}.png"
-    plt.savefig(filename, dpi=300, bbox_inches='tight')
-    plt.close()  # Закрываем фигуру, чтобы не отображать
-    print(f"График сохранен как {filename}")
+# --- Сохраняем таблицу результатов ---
+x = PrettyTable()
+x.field_names = ["Mesh", "Error_abs", "Order_abs", "Error_rel", "Order_rel",
+                 "Cond_Global", "t_sol(s)"]
+for i, K in enumerate(mesh_sequence):
+    x.add_row([K,
+               "{:.2e}".format(error_abs[i]),
+               "{:.2f}".format(order_abs[i]),
+               "{:.2e}".format(error_rel[i]),
+               "{:.2f}".format(order_rel[i]),
+               "{:.2e}".format(cond_global[i]),
+               "{:.3f}".format(tsol_list[i])])
 
-# ------------------- QR Гивенс -------------------
-def evaluate_thetha_givens(A, i, j):
-    A_ii = A[i,i]
-    A_ji = A[j,i]
-    r = np.sqrt(A_ii**2 + A_ji**2)
-    if r == 0:
-        cos = 1.0
-        sin = 0.0
-    else:
-        cos = A_ii / r
-        sin = -A_ji / r
-    return cos, sin
+# Сохраняем как текст
+with open("tables/results_table.txt", "w") as f:
+    f.write(str(x))
 
-def apply_givens(A, b, i, j, k, cos, sin):
-    A_i = A[i, k:].copy()
-    A_j = A[j, k:].copy()
+# Сохраняем как CSV для LaTeX (если нужно для \input или pgfplotstable)
+np.savetxt("tables/results_table.csv",
+           np.column_stack((mesh_sequence, error_abs, order_abs, error_rel, order_rel, cond_global, tsol_list)),
+           delimiter=",",
+           header="Mesh,Error_abs,Order_abs,Error_rel,Order_rel,Cond_Global,t_sol",
+           comments="",
+           fmt="%.6e")
 
-    A[i, k:] = cos * A_i - sin * A_j
-    A[j, k:] = sin * A_i + cos * A_j
-
-    bi, bj = b[i], b[j]
-    b[i] = cos * bi - sin * bj
-    b[j] = sin * bi + cos * bj
-
-
-def select_pivot(A, b, i):
-    rows = A.shape[0]
-    p = i + np.argmax(np.abs(A[i:, i]))
-    if p != i:
-        A[[i, p], :] = A[[p, i], :]
-        b[[i, p]] = b[[p, i]]
-
-
-def qr_givens(A, b):
-    tol =1e-6
-    R = A.copy().astype(float)
-    b_rot = b.copy().astype(float)
-
-    rows, cols = R.shape
-    diag_length = min(rows, cols)
-
-    for i in range(diag_length):
-
-        select_pivot(R, b_rot, i)
-
-        for j in range(i + 1, rows):
-            cos, sin = evaluate_thetha_givens(R, i, j)
-            if abs(sin) < tol:
-                continue
-            apply_givens(R, b_rot, i, j, i, cos, sin)
-
-    return R, b_rot
-
-
-def substitution_like_gauss(R, b, tol=1e-6):
-    cols = R.shape[1]
-    x = np.zeros(cols)
-    for i in reversed(range(cols)):
-        if abs(R[i,i]) < tol:
-            x[i] = 0.0
-        else:
-            x[i] = (b[i] - np.dot(R[i, i+1:], x[i+1:])) / R[i,i]
-    return x
-
-def solve_qr(A, b):
-    R, b_rot = qr_givens(A, b)
-    x = substitution_like_gauss(R, b_rot)
-    return x
-
-# ------------------- Нормальные уравнения -------------------
-
-def normal_equations(A, b, rtol=1e-6, maxiter=1000):
-    rows, cols = A.shape
-    def matvec(x):
-        return A.T @ (A @ x)
-    lin_op = LinearOperator((cols, cols), matvec=matvec)
-    ATb = A.T @ b
-    x, info = cg(lin_op, ATb, rtol=rtol, maxiter=maxiter)
-    if info != 0:
-        print("метод сопряженных градиентов не сошёлся, info =", info)
-    return x
-
-def data_approximation_NU(n, data, poly_type, rtol=1e-6, maxiter=1000):
-    start_time = time.perf_counter()
-    A, b = set_matrix(n, data, poly_type)
-    x = normal_equations(A, b, rtol=rtol, maxiter=maxiter)
-    approximation = A @ x
-    max_b = np.max(np.abs(b)) if b.size > 0 else 0
-    NRMSE = np.sqrt(np.sum((approximation-b)**2)/len(data))/max_b if max_b>0 else 0.0
-    end_time = time.perf_counter()
-    elapsed_time = end_time - start_time
-    cond_A = np.linalg.cond(A)
-    cond_AtA = cond_A**2
-    print(f"NU CG: cond(A)={cond_A:.2e}, cond(A^T A)={cond_AtA:.2e}, NRMSE={NRMSE:.2e}, elapsed_time={elapsed_time:.2e}")
-    return approximation
-
-def data_approximation_QR(n, data, poly_type):
-    start_time = time.perf_counter()
-    A, b = set_matrix(n, data, poly_type)
-    R, b= qr_givens(A,b)
-    x = substitution_like_gauss(R,b)
-    approximation = A @ x
-    max_b = np.max(np.abs(b)) if b.size>0 else 0
-    NRMSE = np.sqrt(np.sum((approximation-b)**2)/len(data))/max_b if max_b>0 else 0.0
-    end_time = time.perf_counter()
-    elapsed_time = end_time - start_time
-    cond_A = np.linalg.cond(A)
-    print(f"QR Givens: cond(A)={cond_A:.2e}, NRMSE={NRMSE:.2e}, time={elapsed_time:.2f}")
-    return approximation
-
-
-# ------------------- Генерация таблиц -------------------
-def generate_table(data_file, poly_type='Chebyshev'):
-    data = np.loadtxt(data_file, dtype=float)
-    table_data = []
-
-    for n in range(0, 11):
-        # Метод НУ
-        nu_metrics = data_approximation_NU(n, data, poly_type)
-
-        # Метод QR
-        qr_metrics = data_approximation_QR(n, data, poly_type)
-
-        # Формируем строку таблицы
-        row = [
-            n,
-            f"{nu_metrics['cond_AtA']:.2e}",
-            f"{nu_metrics['NRMSE']:.2e}",
-            f"{nu_metrics['time']:.2e}",
-            f"{qr_metrics['cond_A']:.2e}",
-            f"{qr_metrics['NRMSE']:.2e}",
-            f"{qr_metrics['time']:.2e}"
-        ]
-        table_data.append(row)
-
-    # Создаем таблицу
-    table = "N\tCond2(ATA)\tNRMSE(НУ)\tВремя, с\tCond2(A)\tNRMSE(QR)\tВремя, с\n"
-    for row in table_data:
-        table += "\t".join(map(str, row)) + "\n"
-
-    # Сохраняем в файл
-    output_file = f"table_{os.path.basename(data_file).replace('.txt', '')}.txt"
-    with open(output_file, 'w') as f:
-        f.write(table)
-
-    print(f"Таблица для {data_file} сохранена в {output_file}")
-    return table_data
-
-
-def get_metrics_NU(n, data, poly_type, rtol=1e-6, maxiter=1000):
-    start_time = time.perf_counter()
-    A, b = set_matrix(n, data, poly_type)
-    x = normal_equations(A, b, rtol=rtol, maxiter=maxiter)
-    approximation = A @ x
-    max_b = np.max(np.abs(b)) if b.size > 0 else 0
-    NRMSE = np.sqrt(np.sum((approximation-b)**2)/len(data))/max_b if max_b>0 else 0.0
-    end_time = time.perf_counter()
-    elapsed_time = end_time - start_time
-    cond_A = np.linalg.cond(A)
-    cond_AtA = cond_A**2
-    return {
-        'cond_AtA': cond_AtA,
-        'NRMSE': NRMSE,
-        'time': elapsed_time
-    }
-
-def get_metrics_QR(n, data, poly_type):
-    start_time = time.perf_counter()
-    A, b = set_matrix(n, data, poly_type)
-    R, b_rot = qr_givens(A, b)
-    x = substitution_like_gauss(R, b_rot)
-    approximation = A @ x
-    max_b = np.max(np.abs(b)) if b.size>0 else 0
-    NRMSE = np.sqrt(np.sum((approximation-b)**2)/len(data))/max_b if max_b>0 else 0.0
-    end_time = time.perf_counter()
-    elapsed_time = end_time - start_time
-    cond_A = np.linalg.cond(A)
-    return {
-        'cond_A': cond_A,
-        'NRMSE': NRMSE,
-        'time': elapsed_time
-    }
-
-
-# ------------------- Генерация таблиц -------------------
-def generate_table(data_file, poly_type='Chebyshev'):
-    data = np.loadtxt(data_file, dtype=float)
-    table_data = []
-
-    for n in range(0, 11):
-        try:
-            # Метод НУ
-            nu_metrics = get_metrics_NU(n, data, poly_type)
-
-            # Метод QR
-            qr_metrics = get_metrics_QR(n, data, poly_type)
-
-            # Формируем строку таблицы
-            row = [
-                n,
-                f"{nu_metrics['cond_AtA']:.2e}",
-                f"{nu_metrics['NRMSE']:.2e}",
-                f"{nu_metrics['time']:.2e}",
-                f"{qr_metrics['cond_A']:.2e}",
-                f"{qr_metrics['NRMSE']:.2e}",
-                f"{qr_metrics['time']:.2e}"
-            ]
-            table_data.append(row)
-        except Exception as e:
-            print(f"Ошибка при n={n} для {data_file}: {str(e)}")
-            row = [n, "NaN", "NaN", "NaN", "NaN", "NaN", "NaN"]
-            table_data.append(row)
-
-    # Создаем таблицу с английскими названиями
-    table = "N\tCond2(ATA)\tNRMSE(NU)\tTime, s\tCond2(A)\tNRMSE(QR)\tTime, s\n"
-    for row in table_data:
-        table += "\t".join(map(str, row)) + "\n"
-
-    # Сохраняем в папку tables
-    data_basename = os.path.basename(data_file).replace('.txt', '')
-    output_file = f"tables/table_{data_basename}.txt"
-    with open(output_file, 'w') as f:
-        f.write(table)
-
-    # Генерируем LaTeX-версию таблицы
-    latex_table = ""
-    latex_table += "\\begin{tabular}{c c c c c c c}\n"
-    latex_table += "\\toprule\n"
-    latex_table += "N & Cond2(ATA) & NRMSE(NU) & Time, s & Cond2(A) & NRMSE(QR) & Time, s \\\\\n"
-    latex_table += "\\midrule\n"
-
-    for row in table_data:
-        latex_table += " & ".join(map(str, row)) + " \\\\\n"
-
-    latex_table += "\\bottomrule\n"
-    latex_table += "\\end{tabular}\n"
-
-    latex_output_file = f"tables/table_{data_basename}.tex"
-    with open(latex_output_file, 'w', encoding='utf-8') as f:
-        f.write(latex_table)
-
-    print(f"Таблицы для {data_file} сохранены в {output_file} и {latex_output_file}")
-    return table_data
-
-
-# ------------------- Генерация и сохранение графиков -------------------
-def generate_graphics(data_file, poly_type='Chebyshev'):
-    data = np.loadtxt(data_file, dtype=float)
-    data_basename = os.path.basename(data_file).replace('.txt', '')
-
-    for n in range(0, 11):
-        try:
-            # Метод НУ
-            approx_NU = data_approximation_NU(n, data, poly_type)
-            save_graphics(data, approx_NU, n, "NU", data_file)
-
-            # Метод QR
-            approx_QR = data_approximation_QR(n, data, poly_type)
-            save_graphics(data, approx_QR, n, "QR", data_file)
-
-        except Exception as e:
-            print(f"Ошибка при создании графиков для n={n} для {data_file}: {str(e)}")
-
-
-# ------------------- Генерация LaTeX-отчета -------------------
-def generate_latex_report():
-    # Убедимся, что папка latex_report существует
-    if not os.path.exists('latex_report'):
-        os.makedirs('latex_report')
-        print("Папка 'latex_report' создана")
-
-    # Текст отчета
-    report_text = r"""\documentclass[12pt,a4paper]{article}
+# --- Генерируем LaTeX отчет ---
+tex_content = r"""
+\documentclass[12pt,a4paper]{article}
 \usepackage[utf8]{inputenc}
 \usepackage[russian]{babel}
-\usepackage{amsmath}
-\usepackage{amsfonts}
-\usepackage{amssymb}
+\usepackage{amsmath, amsfonts, amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
-\usepackage{subcaption}
 \usepackage{float}
-\usepackage{listings}
-\usepackage{xcolor}
-\usepackage{adjustbox} % Добавляем пакет для управления размером таблиц
+\usepackage{geometry}
+\geometry{a4paper, top=20mm, bottom=20mm, left=20mm, right=20mm}
 
-\definecolor{codegreen}{rgb}{0,0.6,0}
-\definecolor{codegray}{rgb}{0.5,0.5,0.5}
-\definecolor{codepurple}{rgb}{0.58,0,0.82}
-\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
-
-\lstdefinestyle{mystyle}{
-    backgroundcolor=\color{backcolour},   
-    commentstyle=\color{codegreen},
-    keywordstyle=\color{magenta},
-    numberstyle=\tiny\color{codegray},
-    stringstyle=\color{codepurple},
-    basicstyle=\ttfamily\footnotesize,
-    breakatwhitespace=false,         
-    breaklines=true,                 
-    captionpos=b,                    
-    keepspaces=true,                 
-    numbers=left,                    
-    numbersep=5pt,                  
-    showspaces=false,                
-    showstringspaces=false,
-    showtabs=false,                  
-    tabsize=2
-}
-\lstset{style=mystyle}
-
-\title{Отчёт для задания №1}
-\author{Радустов Александр Вячеславович, 25153, Вариант 8}
-\date{\today}
+\title{Лабораторная работа 2\\Методы решения бигармонических уравнений: Метод МКНК}
+\author{Выполнил Радустов Александр 25153, вариант 8}
 
 \begin{document}
-
 \maketitle
 
-\section{Описание задания}
-Решалась задача аппроксимации экспериментальных данных в контексте механических испытаний материалов. Программа написана на языке Python.
+\section{Постановка задачи}
+Решение бигармонического уравнения на отрезке $[0, 1]$ с граничными условиями
+и заданной функцией нагрузки $f(x)$. (Задача изгиба балки). Используется метод коллокации с аппроксимацией
+мономами (степени $N_{degree}=5$) в каждой ячейке сетки.
 
-\subsection{Входные данные и условия}
-\begin{itemize}
-    \item Во время работы необходимо было использовать полиномы Чебышева, реализовать метод НУ, в качестве QR – алгоритма применить метод вращений Гивенса с выбором главного элемента, использовать данные №2, №4, №5.
-\end{itemize}
+\section{Метод решения}
+Метод МКНК реализован через построение глобальной матрицы уравнений. Глобальная
+СЛАУ решается методом QR-разложения Хаусхолдера. Коэффициенты аппроксимирующих
+мономов используются для вычисления решения в любой точке.
 
 \section{Ход работы}
-\begin{itemize}
-    \item Были изучены: полиномы Чебышева, метод НУ, метод вращений Гивенса с выбором главного элемента, метод сопряженных градиентов.
-    \item В качестве основы был взят прилагаемый программный код для выполнения задания, доработан: добавлен метод Гивенса с выбором главного элемента, обратный ход как в методе Гаусса для получения решения после приведения матрицы к верхнетреугольному виду. Также добавлены модификации: в место явного формирования матрицы ATA используем тождество ATA * x = AT * (A * x) что позволяет вычислить произведение матрицы ATA на любой вектор x без формирования самой матрицы ATA. Помимо этого в методе НУ к матрице ATA применяется метод сопряженных градиентов. Версия языка программирования Python 3.12
-\end{itemize}
+В ходе выполнения задания были изучены следующие методы: МКНК, решение глобальной СЛАУ прямым методом, QR разложение методом Хаусхолдера.
+Был использован прилагаемый программный код. Добавлены следующие модификации: выбрано точное решение $w(x) = x^{2}(1-x)^{2}\exp^{x}$. Из него получена соответствующая правая часть $f(x)$.
+Посчитаны относительная погрешность приближенного решения в бесконечной норме, абсолютная погрешность приближенного решения в бесконечной норме.
+Количество равномерно распределенных контрольных точек = 100 в каждой ячейке. Замеряется время решения глобальной СЛАУ с указанием компьютера. 
+Вычисляется число обусловленности глобальной матрицы СЛАУ. Реализовано QR разложение методом Хаусхолдера.
 
-\section{Демонстрация QR разложения методом Гивенса}
-В данном разделе демонстрируется работа QR разложения с выбором главного элемента на конкретном примере матрицы $A$:
-
-\begin{equation}
-A = \begin{pmatrix}
-1 & 2 \\
-2 & 3 \\
-3 & 4
-\end{pmatrix}
-\end{equation}
-
-\subsection{Процесс QR разложения}
-Алгоритм QR разложения методом Гивенса с выбором главного элемента выполняет следующие шаги:
-
-\begin{enumerate}
-    \item Выбор главного элемента в текущем столбце и перестановка строк (максимальный по модулю)
-    \item Применение вращений Гивенса для обнуления элементов под главной диагональю
-    \item Повторение для каждого столбца матрицы
-\end{enumerate}
-
-\subsection{Результаты разложения}
-После применения QR разложения к матрице $A$ получаем:
-
-\begin{equation}
-R = \begin{pmatrix}
-3.74165739 & 5.34522484 \\
-1.11022302 \times 10^{-16} & 6.54653671 \times 10^{-1} \\
-0.00000000 & 0.00000000
-\end{pmatrix}
-\end{equation}
-
-\subsection{Проверка корректности}
-Для проверки корректности разложения вычислим $A^T A$ и $R^T R$:
-
-\begin{equation}
-A^T A = \begin{pmatrix}
-14 & 20 \\
-20 & 29
-\end{pmatrix}
-\end{equation}
-
-\begin{equation}
-R^T R = \begin{pmatrix}
-14 & 20 \\
-20 & 29
-\end{pmatrix}
-\end{equation}
-
-Как видно, $A^T A = R^T R$, что подтверждает корректность выполненного QR разложения.
-
-\subsection{Поэтапное преобразование матрицы}
-Ниже представлен процесс преобразования исходной матрицы $A$ к верхнетреугольному виду $R$:
-
-\begin{enumerate}
-    \item \textbf{Шаг 1:} Выбор главного элемента в первом столбце (максимальный элемент 3 в строке 2) и перестановка строк:
-
-    $$     \begin{pmatrix}
-    1 & 2 \\
-    2 & 3 \\
-    3 & 4
-    \end{pmatrix}
-    \xrightarrow{\text{меняем строки 0 и 2}}
-    \begin{pmatrix}
-    3 & 4 \\
-    2 & 3 \\
-    1 & 2
-    \end{pmatrix}
-    $$     
-    \item \textbf{Шаг 2:} Применение вращения Гивенса для строк 0 и 1:
-
-    $$     \begin{pmatrix}
-    3 & 4 \\
-    2 & 3 \\
-    1 & 2
-    \end{pmatrix}
-    \xrightarrow{\text{вращение Гивенса}}
-    \begin{pmatrix}
-    3.60555128 & 4.99230177 \\
-    0 & 0.27735010 \\
-    1 & 2
-    \end{pmatrix}
-    $$     
-    \item \textbf{Шаг 3:} Применение вращения Гивенса для строк 0 и 2:
-
-    $$     \begin{pmatrix}
-    3.60555128 & 4.99230177 \\
-    0 & 0.27735010 \\
-    1 & 2
-    \end{pmatrix}
-    \xrightarrow{\text{вращение Гивенса}}
-    \begin{pmatrix}
-    3.74165739 & 5.34522484 \\
-    0 & 0.27735010 \\
-    0 & 0.59299945
-    \end{pmatrix}
-    $$     
-    \item \textbf{Шаг 4:} Выбор главного элемента во втором столбце (максимальный элемент 0.59299945 в строке 2) и перестановка строк:
-
-    $$     \begin{pmatrix}
-    3.74165739 & 5.34522484 \\
-    0 & 0.27735010 \\
-    0 & 0.59299945
-    \end{pmatrix}
-    \xrightarrow{\text{меняем строки 1 и 2}}
-    \begin{pmatrix}
-    3.74165739 & 5.34522484 \\
-    0 & 0.59299945 \\
-    0 & 0.27735010
-    \end{pmatrix}
-    $$     
-    \item \textbf{Шаг 5:} Применение вращения Гивенса для строк 1 и 2:
-
-    $$     \begin{pmatrix}
-    3.74165739 & 5.34522484 \\
-    0 & 0.59299945 \\
-    0 & 0.27735010
-    \end{pmatrix}
-    \xrightarrow{\text{вращение Гивенса}}
-    \begin{pmatrix}
-    3.74165739 & 5.34522484 \\
-    0 & 0.65465367 \\
-    0 & 0
-    \end{pmatrix}
-    $$ \end{enumerate}
-
-В результате получаем верхнетреугольную матрицу $R$.
-
-\subsection{Таблицы результатов}
-Ниже приведены таблицы с результатами вычислений для каждого набора данных. Таблицы содержат следующие столбцы:
-\begin{itemize}
-    \item $N$ - степень полинома
-    \item Cond2(ATA) - число обусловленности матрицы $A^T A$ для метода НУ
-    \item NRMSE(NU) - нормированная среднеквадратичная погрешность для метода НУ
-    \item Time, s - время выполнения метода НУ в секундах
-    \item Cond2(A) - число обусловленности матрицы $A$ для QR-алгоритма
-    \item NRMSE(QR) - нормированная среднеквадратичная погрешность для QR-алгоритма
-    \item Time, s - время выполнения QR-алгоритма в секундах
-\end{itemize}
-
-\vspace{0.5cm}
-\textbf{Таблица 1: Результаты аппроксимации для данных data\_2}
-\begin{table}[H]
-\centering
-\small
-\adjustbox{width=\textwidth}{%
-\input{../tables/table_data_2}
-}
-\end{table}
-
-\vspace{0.5cm}
-\textbf{Таблица 2: Результаты аппроксимации для данных data\_4}
-\begin{table}[H]
-\centering
-\small
-\adjustbox{width=\textwidth}{%
-\input{../tables/table_data_4}
-}
-\end{table}
-
-\vspace{0.5cm}
-\textbf{Таблица 3: Результаты аппроксимации для данных data\_5}
-\begin{table}[H]
-\centering
-\small
-\adjustbox{width=\textwidth}{%
-\input{../tables/table_data_5}
-}
-\end{table}
-
-\subsection{Графики аппроксимации}
-\subsubsection{Data 2}
+\section{Результаты}
+\subsection{Таблица результатов}
+\begin{center}
+\begin{tabular}{ccccccc}
+\toprule
+Mesh & Error\_abs & Order\_abs & Error\_rel & Order\_rel & Cond\_Global & t\_sol(s) \\
+\midrule
 """
 
-    # Добавляем графики для data_2
-    for n in range(0, 11):
-        report_text += f"\\begin{{figure}}[H]\n\\centering\n"
-        report_text += f"\\begin{{subfigure}}{{0.45\\textwidth}}\n\\includegraphics[width=\\textwidth]{{../graphics/data_2_NU_n{n}.png}}\n\\caption{{NU method, n={n}}}\n\\end{{subfigure}}\n"
-        report_text += f"\\hfill\n"
-        report_text += f"\\begin{{subfigure}}{{0.45\\textwidth}}\n\\includegraphics[width=\\textwidth]{{../graphics/data_2_QR_n{n}.png}}\n\\caption{{QR method, n={n}}}\n\\end{{subfigure}}\n"
-        report_text += f"\\caption{{Data 2, n={n}}}\n\\end{{figure}}\n\n"
+for i, K in enumerate(mesh_sequence):
+    tex_content += f"{K} & {error_abs[i]:.2e} & {order_abs[i]:.2f} & {error_rel[i]:.2e} & {order_rel[i]:.2f} & {cond_global[i]:.2e} & {tsol_list[i]:.3f} \\\\\n"
 
-    report_text += "\\subsubsection{Data 4}\n"
+tex_content += r"""
+\bottomrule
+\end{tabular}
+\end{center}
 
-    # Добавляем графики для data_4
-    for n in range(0, 11):
-        report_text += f"\\begin{{figure}}[H]\n\\centering\n"
-        report_text += f"\\begin{{subfigure}}{{0.45\\textwidth}}\n\\includegraphics[width=\\textwidth]{{../graphics/data_4_NU_n{n}.png}}\n\\caption{{NU method, n={n}}}\n\\end{{subfigure}}\n"
-        report_text += f"\\hfill\n"
-        report_text += f"\\begin{{subfigure}}{{0.45\\textwidth}}\n\\includegraphics[width=\\textwidth]{{../graphics/data_4_QR_n{n}.png}}\n\\caption{{QR method, n={n}}}\n\\end{{subfigure}}\n"
-        report_text += f"\\caption{{Data 4, n={n}}}\n\\end{{figure}}\n\n"
-
-    report_text += "\\subsubsection{Data 5}\n"
-
-    # Добавляем графики для data_5
-    for n in range(0, 11):
-        report_text += f"\\begin{{figure}}[H]\n\\centering\n"
-        report_text += f"\\begin{{subfigure}}{{0.45\\textwidth}}\n\\includegraphics[width=\\textwidth]{{../graphics/data_5_NU_n{n}.png}}\n\\caption{{NU method, n={n}}}\n\\end{{subfigure}}\n"
-        report_text += f"\\hfill\n"
-        report_text += f"\\begin{{subfigure}}{{0.45\\textwidth}}\n\\includegraphics[width=\\textwidth]{{../graphics/data_5_QR_n{n}.png}}\n\\caption{{QR method, n={n}}}\n\\end{{subfigure}}\n"
-        report_text += f"\\caption{{Data 5, n={n}}}\n\\end{{figure}}\n\n"
-
-    report_text += r"""\section{Выводы}
-
-На основе проведенных экспериментов и анализа полученных результатов можно сделать следующие выводы:
-
-\subsection{ Как отличаются числа обусловленности матриц при применении QR-алгоритма и метода НУ?}
-
-Числа обусловленности матриц существенно различаются для двух методов:
-
-\begin{itemize}
-    \item \textbf{Метод НУ:} Число обусловленности вычисляется для матрицы $A^T A$, которое равно квадрату числа обусловленности матрицы $A$: $\text{cond}(A^T A) = \text{cond}(A)^2$.
-
-    \item \textbf{QR-алгоритм:} Число обусловленности вычисляется непосредственно для матрицы $A$.
-\end{itemize}
-
-Из таблиц видно, что числа обусловленности для метода НУ значительно больше, чем для QR-алгоритма (что подтверждает теория):
-\begin{itemize}
-    \item Для данных 2 при $n=10$: $\text{cond}(A^T A) = 3.37 \times 10^{26}$ против $\text{cond}(A) = 1.83 \times 10^{13}$     
-    \item Для данных 4 при $n=10$: $\text{cond}(A^T A) = 4.79 \times 10^{14}$ против $\text{cond}(A) = 2.19 \times 10^{7}$ 
-\end{itemize}
-
-\subsection{ Как убывает погрешность в зависимости от данных? Почему?}
-
-Анализ погрешности (NRMSE) в зависимости от входных данных показывает следующие закономерности:
-
-\begin{itemize}
-    \item Чем лучше обусловленны данные (data\_4, data\_5), тем достигается меньшая погрешность.
-\end{itemize}
-
-Причины такого поведения:
-\begin{itemize}
-    \item При малых $n$ невозможно с достаточной точностью аппроксимировать данные.
-    \item При увеличении $n$ достигается аппроксимация данных с необходимой точностью.
-\end{itemize}
-
-\subsection{ Как отличается погрешность при решении СЛАУ методом НУ и QR-алгоритмом?}
-
-Сравнение погрешностей для двух методов показывает:
-
-\begin{itemize}
-    \item \textbf{Для данных 2:} При малых $n$ ($n \leq 2$) погрешности обоих методов практически совпадают. При $n > 2$ QR-алгоритм показывает меньшую погрешность: при $n=10$ NRMSE(QR) $= 2.36 \times 10^{-4}$ против NRMSE(NU) $= 6.53 \times 10^{-4}$.
-
-    \item \textbf{Для данных 4:} QR-алгоритм демонстрирует значительно меньшую погрешность при всех $n > 1$. При $n=2$ NRMSE(QR) $= 2.29 \times 10^{-15}$ против NRMSE(NU) $= 9.29 \times 10^{-14}$. При больших $n$ разница становится еще более существенной.
-
-    \item \textbf{Для данных 5:} Аналогичная картина - QR-алгоритм обеспечивает меньшую погрешность, особенно при больших $n$.
-\end{itemize}
-
-Причины различий в погрешностях:
-\begin{itemize}
-    \item \textbf{Численная устойчивость:} QR-алгоритм более устойчив численно, особенно для плохо обусловленных матриц. Метод НУ, работая с матрицей $A^T A$, накапливает ошибки округления из-за больших чисел обусловленности.
-
-    \item \textbf{Обусловленность системы:} Как показано в первом выводе, метод НУ работает с матрицей, имеющей квадрат числа обусловленности, что приводит к усилению ошибок округления.
-
-    \item \textbf{Точность вычислений:} QR-разложение обеспечивает лучшую точность при решении СЛАУ, особенно для плохо обусловленных систем.
-\end{itemize}
-
-Таким образом, QR-алгоритм демонстрирует превосходство в точности решения СЛАУ, особенно при больших степенях полинома и для плохо обусловленных матриц, что делает его более предпочтительным методом для решения задач аппроксимации, чем метод NU. Но в тоже время алгоритм разложения QR методом Гивенса довольно времязатратный. Его хорошо использовать для разреженных матриц.
-Основной программный код (функции, содержащие вычисления алгоритма QR, NU) прилагается.
-
-\end{document}"""
-
-    # Сохраняем LaTeX-отчет
-    with open('latex_report/report.tex', 'w', encoding='utf-8') as f:
-        f.write(report_text)
-
-    print("LaTeX-отчет сохранен в latex_report/report.tex")
-
-    # Создаем bat-файл для компиляции в Windows
-    compile_script = """@echo off
-echo Компиляция LaTeX-отчета...
-cd latex_report
-pdflatex report.tex
-pdflatex report.tex
-echo.
-echo Компиляция завершена!
-echo Готовый отчет: latex_report/report.pdf
-pause
+\subsection{Графики решения}
 """
 
-    with open('latex_report/compile.bat', 'w', encoding='utf-8') as f:
-        f.write(compile_script)
+for K in mesh_sequence:
+    tex_content += f"\\begin{{figure}}[H]\n\\centering\n\\includegraphics[width=0.8\\textwidth]{{../graphics/solution_{K}.png}}\n"
+    tex_content += f"\\caption{{Численное и точное решение на сетке N={K}}}\n\\end{{figure}}\n"
 
-    print("Создан скрипт для компиляции отчета: latex_report/compile.bat")
+tex_content += r"""
+\section{Оценка вычислительной сложности и особенности решения}
+
+\subsection{Арифметическая сложность решения глобальной СЛАУ}
+
+Рассмотрим глобальную систему линейных алгебраических уравнений, возникающую при
+реализации метода МКНК. Размер глобальной матрицы определяется числом ячеек сетки и
+числом неизвестных в каждой ячейке.
+
+Пусть:
+\[
+M = N_{\text{eq}} \cdot K, \qquad
+N = (N_{\text{degree}} + 1) \cdot K,
+\]
+где \(K\) — число ячеек сетки,
+\(N_{\text{eq}}\) — число уравнений в одной ячейке,
+\(N_{\text{degree}}\) — степень аппроксимирующего полинома.
+
+Таким образом, глобальная матрица имеет размер \(M \times N\).
+
+При использовании QR-разложения
+арифметическая сложность для матрицы размера \(M \times N\) оценивается как
+\[
+\mathcal{O}\left(M N^2 - \frac{1}{3} N^3\right).
+\]
+Так как в рассматриваемой задаче
+\[
+M \sim K, \quad N \sim K,
+\]
+то для больших \(K\) основным является кубический член, и итоговая сложность имеет порядок
+\[
+\boxed{
+\mathcal{O}(K^3)
+}
+\]
+что объясняет быстрое увеличение времени расчёта при сгущении сетки.
+
+\subsection{Почему недостаточно решать только локальные СЛАУ}
+
+Решение локальных СЛАУ позволяет определить коэффициенты аппроксимирующего полинома
+внутри каждой отдельной ячейки, однако этого недостаточно для получения корректного
+глобального решения.
+
+Для бигармонического уравнения требуется выполнение условий согласования на границах ячеек:
+непрерывность функции \(w\) и её производных вплоть до третьего порядка.
+Эти условия связывают коэффициенты полиномов в соседних ячейках и не могут быть
+учтены при независимом решении локальных задач.
+
+Таким образом, формирование и решение глобальной СЛАУ является необходимым для
+обеспечения корректности и гладкости решения на всей области.
+
+\subsection{Учёт разреженности глобальной матрицы}
+
+Разреженность глобальной матрицы может быть эффективно учтена следующими способами:
+\begin{itemize}
+    \item использование разреженных форматов хранения, таких как
+    \texttt{csr\_matrix} и \texttt{csc\_matrix} из библиотеки \texttt{scipy.sparse};
+    \item отказ от явного формирования плотной матрицы и реализация линейного оператора,
+    вычисляющего произведение матрицы на вектор с использованием только ненулевых блоков;
+\end{itemize}
+
+Такой подход существенно снижает требования к памяти и уменьшает время вычислений.
+Аналогичный приём использовался в первом лабораторном задании.
 
 
-# ------------------- Основной код -------------------
-if __name__ == "__main__":
-    # Создаем папки
-    create_folders()
+\end{document}
+"""
 
-    # Параметры
-    poly_type = 'Chebyshev'
+with open("report/report.tex", "w", encoding="utf-8") as f:
+    f.write(tex_content)
 
-    # Список файлов для обработки
-    data_files = ['data_2.txt', 'data_4.txt', 'data_5.txt']
+print("Отчёт успешно сгенерирован: report/report.tex")
 
-    # Генерируем таблицы и графики для каждого файла
-    for data_file in data_files:
-        try:
-            print(f"\nОбработка файла: {data_file}")
 
-            # Генерируем таблицу
-            table_data = generate_table(data_file, poly_type)
 
-            # Выводим первые несколько строк таблицы для проверки
-            print("\nПример таблицы:")
-            print("N\tCond2(ATA)\tNRMSE(NU)\tTime, s\tCond2(A)\tNRMSE(QR)\tTime, s")
-            for i in range(min(3, len(table_data))):
-                print("\t".join(map(str, table_data[i])))
 
-            # Генерируем графики для всех n
-            print(f"\nГенерация графиков для {data_file}...")
-            generate_graphics(data_file, poly_type)
-
-        except Exception as e:
-            print(f"Ошибка при обработке файла {data_file}: {str(e)}")
-
-    # Генерируем LaTeX-отчет
-    print("\nГенерация LaTeX-отчета...")
-    generate_latex_report()
-
-    # Выводим инструкции для пользователя
-    print("\n" + "=" * 60)
-    print("ИНСТРУКЦИЯ ПО КОМПИЛЯЦИИ ОТЧЕТА")
-    print("=" * 60)
-    print("1. Убедитесь, что у вас установлен LaTeX:")
-    print("   - Рекомендуемый дистрибутив: MiKTeX (https://miktex.org/)")
-    print("   - Альтернатива: TeX Live (https://tug.org/texlive/)")
-    print()
-    print("2. Для компиляции отчета:")
-    print("   - Запустите файл latex_report/compile.bat двойным щелчком мыши")
-    print("   - Или выполните в командной строке:")
-    print("     cd latex_report")
-    print("     pdflatex report.tex")
-    print("     pdflatex report.tex")
-    print()
-    print("3. Готовый отчет будет находиться в файле:")
-    print("   latex_report/report.pdf")
-    print("=" * 60)
