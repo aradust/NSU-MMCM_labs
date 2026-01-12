@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (TeX Live 2025) (preloaded format=pdflatex 2025.12.14)  14 DEC 2025 22:24
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (TeX Live 2025) (preloaded format=pdflatex 2025.12.14)  16 DEC 2025 15:09
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -344,6 +344,9 @@ LaTeX Info: Redefining \Relbar on input line 970.
 LaTeX Info: Redefining \[ on input line 2950.
 LaTeX Info: Redefining \] on input line 2951.
 )
+(c:/texlive/2025/texmf-dist/tex/latex/amsfonts/amssymb.sty
+Package: amssymb 2013/01/14 v3.01 AMS font symbols
+
 (c:/texlive/2025/texmf-dist/tex/latex/amsfonts/amsfonts.sty
 Package: amsfonts 2013/01/14 v3.01 Basic AMSFonts support
 \symAMSa=\mathgroup4
@@ -351,10 +354,7 @@ Package: amsfonts 2013/01/14 v3.01 Basic AMSFonts support
 LaTeX Font Info:    Redeclaring math symbol \hbar on input line 98.
 LaTeX Font Info:    Overwriting math alphabet `\mathfrak' in version `bold'
 (Font)                  U/euf/m/n --> U/euf/b/n on input line 106.
-)
-(c:/texlive/2025/texmf-dist/tex/latex/amsfonts/amssymb.sty
-Package: amssymb 2013/01/14 v3.01 AMS font symbols
-)
+))
 (c:/texlive/2025/texmf-dist/tex/latex/graphics/graphicx.sty
 Package: graphicx 2024/12/31 v1.2e Enhanced LaTeX Graphics (DPC,SPQR)
 
@@ -379,34 +379,6 @@ File: pdftex.def 2025/09/29 v1.2d Graphics/color driver for pdftex
 \Gin@req@height=\dimen159
 \Gin@req@width=\dimen160
 )
-(c:/texlive/2025/texmf-dist/tex/latex/booktabs/booktabs.sty
-Package: booktabs 2020/01/12 v1.61803398 Publication quality tables
-\heavyrulewidth=\dimen161
-\lightrulewidth=\dimen162
-\cmidrulewidth=\dimen163
-\belowrulesep=\dimen164
-\belowbottomsep=\dimen165
-\aboverulesep=\dimen166
-\abovetopsep=\dimen167
-\cmidrulesep=\dimen168
-\cmidrulekern=\dimen169
-\defaultaddspace=\dimen170
-\@cmidla=\count297
-\@cmidlb=\count298
-\@aboverulesep=\dimen171
-\@belowrulesep=\dimen172
-\@thisruleclass=\count299
-\@lastruleclass=\count300
-\@thisrulewidth=\dimen173
-)
-(c:/texlive/2025/texmf-dist/tex/latex/float/float.sty
-Package: float 2001/11/08 v1.3d Float enhancements (AL)
-\c@float@type=\count301
-\float@exts=\toks25
-\float@box=\box55
-\@float@everytoks=\toks26
-\@floatcapt=\box56
-)
 (c:/texlive/2025/texmf-dist/tex/latex/geometry/geometry.sty
 Package: geometry 2020/01/02 v5.9 Page Geometry
 
@@ -416,18 +388,46 @@ Package: ifvtex 2019/10/25 v1.7 ifvtex legacy package. Use iftex instead.
 (c:/texlive/2025/texmf-dist/tex/generic/iftex/iftex.sty
 Package: iftex 2024/12/12 v1.0g TeX engine tests
 ))
-\Gm@cnth=\count302
-\Gm@cntv=\count303
-\c@Gm@tempcnt=\count304
-\Gm@bindingoffset=\dimen174
-\Gm@wd@mp=\dimen175
-\Gm@odd@mp=\dimen176
-\Gm@even@mp=\dimen177
-\Gm@layoutwidth=\dimen178
-\Gm@layoutheight=\dimen179
-\Gm@layouthoffset=\dimen180
-\Gm@layoutvoffset=\dimen181
-\Gm@dimlist=\toks27
+\Gm@cnth=\count297
+\Gm@cntv=\count298
+\c@Gm@tempcnt=\count299
+\Gm@bindingoffset=\dimen161
+\Gm@wd@mp=\dimen162
+\Gm@odd@mp=\dimen163
+\Gm@even@mp=\dimen164
+\Gm@layoutwidth=\dimen165
+\Gm@layoutheight=\dimen166
+\Gm@layouthoffset=\dimen167
+\Gm@layoutvoffset=\dimen168
+\Gm@dimlist=\toks25
+)
+(c:/texlive/2025/texmf-dist/tex/latex/float/float.sty
+Package: float 2001/11/08 v1.3d Float enhancements (AL)
+\c@float@type=\count300
+\float@exts=\toks26
+\float@box=\box55
+\@float@everytoks=\toks27
+\@floatcapt=\box56
+)
+(c:/texlive/2025/texmf-dist/tex/latex/booktabs/booktabs.sty
+Package: booktabs 2020/01/12 v1.61803398 Publication quality tables
+\heavyrulewidth=\dimen169
+\lightrulewidth=\dimen170
+\cmidrulewidth=\dimen171
+\belowrulesep=\dimen172
+\belowbottomsep=\dimen173
+\aboverulesep=\dimen174
+\abovetopsep=\dimen175
+\cmidrulesep=\dimen176
+\cmidrulekern=\dimen177
+\defaultaddspace=\dimen178
+\@cmidla=\count301
+\@cmidlb=\count302
+\@aboverulesep=\dimen179
+\@belowrulesep=\dimen180
+\@thisruleclass=\count303
+\@lastruleclass=\count304
+\@thisrulewidth=\dimen181
 )
 (c:/texlive/2025/texmf-dist/tex/latex/l3backend/l3backend-pdftex.def
 File: l3backend-pdftex.def 2025-10-09 L3 backend support: PDF output (pdfTeX)
@@ -444,23 +444,23 @@ Package babel Info: 'russian' activates 'russian' shorthands.
 )
 \openout1 = `report.aux'.
 
-LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 15.
-LaTeX Font Info:    ... okay on input line 15.
-LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 15.
-LaTeX Font Info:    ... okay on input line 15.
-LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 15.
-LaTeX Font Info:    ... okay on input line 15.
-LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 15.
-LaTeX Font Info:    ... okay on input line 15.
-LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 15.
-LaTeX Font Info:    ... okay on input line 15.
-LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 15.
-LaTeX Font Info:    ... okay on input line 15.
-LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 15.
-LaTeX Font Info:    ... okay on input line 15.
-LaTeX Font Info:    Checking defaults for T2A/cmr/m/n on input line 15.
-LaTeX Font Info:    ... okay on input line 15.
-LaTeX Info: Redefining \th on input line 15.
+LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 16.
+LaTeX Font Info:    ... okay on input line 16.
+LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 16.
+LaTeX Font Info:    ... okay on input line 16.
+LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 16.
+LaTeX Font Info:    ... okay on input line 16.
+LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 16.
+LaTeX Font Info:    ... okay on input line 16.
+LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 16.
+LaTeX Font Info:    ... okay on input line 16.
+LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 16.
+LaTeX Font Info:    ... okay on input line 16.
+LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 16.
+LaTeX Font Info:    ... okay on input line 16.
+LaTeX Font Info:    Checking defaults for T2A/cmr/m/n on input line 16.
+LaTeX Font Info:    ... okay on input line 16.
+LaTeX Info: Redefining \th on input line 16.
 
 (c:/texlive/2025/texmf-dist/tex/context/base/mkii/supp-pdf.mkii
 [Loading MPS to PDF converter (version 2006.09.02).]
@@ -518,67 +518,61 @@ e
 * \@reversemarginfalse
 * (1in=72.27pt=25.4mm, 1cm=28.453pt)
 
-LaTeX Font Info:    Trying to load font information for U+msa on input line 16.
+LaTeX Font Info:    Trying to load font information for U+msa on input line 17.
 
 (c:/texlive/2025/texmf-dist/tex/latex/amsfonts/umsa.fd
 File: umsa.fd 2013/01/14 v3.01 AMS symbols A
 )
-LaTeX Font Info:    Trying to load font information for U+msb on input line 16.
+LaTeX Font Info:    Trying to load font information for U+msb on input line 17.
 
 
 (c:/texlive/2025/texmf-dist/tex/latex/amsfonts/umsb.fd
 File: umsb.fd 2013/01/14 v3.01 AMS symbols B
-) [1
+) (../tables/K_N5.tex)
+[1
 
 {c:/texlive/2025/texmf-var/fonts/map/pdftex/updmap/pdftex.map}{c:/texlive/2025/
 texmf-dist/fonts/enc/dvips/cm-super/cm-super-t2a.enc}]
-<../graphics/solution_5.png, id=15, 433.62pt x 289.08pt>
-File: ../graphics/solution_5.png Graphic file (type png)
-<use ../graphics/solution_5.png>
-Package pdftex.def Info: ../graphics/solution_5.png  used on input line 56.
-(pdftex.def)             Requested size: 386.95897pt x 257.98615pt.
-<../graphics/solution_10.png, id=17, 433.62pt x 289.08pt>
-File: ../graphics/solution_10.png Graphic file (type png)
-<use ../graphics/solution_10.png>
-Package pdftex.def Info: ../graphics/solution_10.png  used on input line 61.
-(pdftex.def)             Requested size: 386.95897pt x 257.98615pt.
-<../graphics/solution_20.png, id=18, 433.62pt x 289.08pt>
-File: ../graphics/solution_20.png Graphic file (type png)
-<use ../graphics/solution_20.png>
-Package pdftex.def Info: ../graphics/solution_20.png  used on input line 66.
-(pdftex.def)             Requested size: 386.95897pt x 257.98615pt.
- [2 <../graphics/solution_5.png>]
-<../graphics/solution_40.png, id=24, 433.62pt x 289.08pt>
-File: ../graphics/solution_40.png Graphic file (type png)
-<use ../graphics/solution_40.png>
-Package pdftex.def Info: ../graphics/solution_40.png  used on input line 71.
-(pdftex.def)             Requested size: 386.95897pt x 257.98615pt.
-<../graphics/solution_80.png, id=25, 433.62pt x 289.08pt>
-File: ../graphics/solution_80.png Graphic file (type png)
-<use ../graphics/solution_80.png>
-Package pdftex.def Info: ../graphics/solution_80.png  used on input line 76.
-(pdftex.def)             Requested size: 386.95897pt x 257.98615pt.
- [3 <../graphics/solution_10.png> <../graphics/solution_20.png>]
-<../graphics/solution_160.png, id=31, 433.62pt x 289.08pt>
-File: ../graphics/solution_160.png Graphic file (type png)
-<use ../graphics/solution_160.png>
-Package pdftex.def Info: ../graphics/solution_160.png  used on input line 81.
-(pdftex.def)             Requested size: 386.95897pt x 257.98615pt.
- [4 <../graphics/solution_40.png> <../graphics/solution_80.png>] [5 <../graphic
-s/solution_160.png>]
-LaTeX Font Info:    Trying to load font information for T2A+cmtt on input line 
-140.
-
-(c:/texlive/2025/texmf-dist/tex/latex/cyrillic/t2acmtt.fd
-File: t2acmtt.fd 2001/08/11 v1.0a Computer Modern Cyrillic font definitions
-)
-Overfull \hbox (1.16867pt too wide) in paragraph at lines 139--141
-[]\T2A/cmr/m/n/12 использование раз-ре-жен-ных фор-ма-тов хра-не-ния, та-ких ка
-к \T2A/cmtt/m/n/12 csr_matrix \T2A/cmr/m/n/12 и \T2A/cmtt/m/n/12 csc_matrix
- []
-
-[6{c:/texlive/2025/texmf-dist/fonts/enc/dvips/cm-super/cm-super-ts1.enc}]
-(./report.aux)
+<../graphics/solution_2.png, id=15, 722.7pt x 361.35pt>
+File: ../graphics/solution_2.png Graphic file (type png)
+<use ../graphics/solution_2.png>
+Package pdftex.def Info: ../graphics/solution_2.png  used on input line 60.
+(pdftex.def)             Requested size: 386.95897pt x 193.47748pt.
+<../graphics/solution_4.png, id=17, 722.7pt x 361.35pt>
+File: ../graphics/solution_4.png Graphic file (type png)
+<use ../graphics/solution_4.png>
+Package pdftex.def Info: ../graphics/solution_4.png  used on input line 66.
+(pdftex.def)             Requested size: 386.95897pt x 193.47748pt.
+<../graphics/solution_8.png, id=18, 722.7pt x 361.35pt>
+File: ../graphics/solution_8.png Graphic file (type png)
+<use ../graphics/solution_8.png>
+Package pdftex.def Info: ../graphics/solution_8.png  used on input line 72.
+(pdftex.def)             Requested size: 386.95897pt x 193.47748pt.
+ [2 <../graphics/solution_2.png> <../graphics/solution_4.png>]
+<../graphics/solution_16.png, id=24, 722.7pt x 361.35pt>
+File: ../graphics/solution_16.png Graphic file (type png)
+<use ../graphics/solution_16.png>
+Package pdftex.def Info: ../graphics/solution_16.png  used on input line 78.
+(pdftex.def)             Requested size: 386.95897pt x 193.47748pt.
+<../graphics/solution_32.png, id=25, 722.7pt x 361.35pt>
+File: ../graphics/solution_32.png Graphic file (type png)
+<use ../graphics/solution_32.png>
+Package pdftex.def Info: ../graphics/solution_32.png  used on input line 84.
+(pdftex.def)             Requested size: 386.95897pt x 193.47748pt.
+<../graphics/solution_64.png, id=26, 722.7pt x 361.35pt>
+File: ../graphics/solution_64.png Graphic file (type png)
+<use ../graphics/solution_64.png>
+Package pdftex.def Info: ../graphics/solution_64.png  used on input line 90.
+(pdftex.def)             Requested size: 386.95897pt x 193.47748pt.
+ [3 <../graphics/solution_8.png> <../graphics/solution_16.png> <../graphics/sol
+ution_32.png>]
+<../graphics/solution_128.png, id=33, 722.7pt x 361.35pt>
+File: ../graphics/solution_128.png Graphic file (type png)
+<use ../graphics/solution_128.png>
+Package pdftex.def Info: ../graphics/solution_128.png  used on input line 96.
+(pdftex.def)             Requested size: 386.95897pt x 193.47748pt.
+ (../tables/results.tex)
+[4 <../graphics/solution_64.png> <../graphics/solution_128.png>] (./report.aux)
  ***********
 LaTeX2e <2025-11-01>
 L3 programming layer <2025-11-14>
@@ -586,28 +580,27 @@ L3 programming layer <2025-11-14>
  ) 
 Here is how much of TeX's memory you used:
  5087 strings out of 467537
- 75820 string characters out of 5423703
- 497296 words of memory out of 5000000
+ 75753 string characters out of 5423703
+ 499115 words of memory out of 5000000
  33936 multiletter control sequences out of 15000+600000
- 642077 words of font info for 79 fonts, out of 8000000 for 9000
+ 640612 words of font info for 76 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 57i,6n,65p,338b,247s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 57i,14n,65p,603b,247s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <c:/texlive/2025/texmf-dist/fonts/type1/public/amsfonts/cm/cmex10.pfb><c:/tex
 live/2025/texmf-dist/fonts/type1/public/amsfonts/cm/cmmi12.pfb><c:/texlive/2025
 /texmf-dist/fonts/type1/public/amsfonts/cm/cmmi8.pfb><c:/texlive/2025/texmf-dis
 t/fonts/type1/public/amsfonts/cm/cmr12.pfb><c:/texlive/2025/texmf-dist/fonts/ty
-pe1/public/amsfonts/cm/cmr8.pfb><c:/texlive/2025/texmf-dist/fonts/type1/public/
-amsfonts/cm/cmsy10.pfb><c:/texlive/2025/texmf-dist/fonts/type1/public/cm-super/
-sfbx1440.pfb><c:/texlive/2025/texmf-dist/fonts/type1/public/cm-super/sfbx1728.p
-fb><c:/texlive/2025/texmf-dist/fonts/type1/public/cm-super/sfrm0800.pfb><c:/tex
-live/2025/texmf-dist/fonts/type1/public/cm-super/sfrm1200.pfb><c:/texlive/2025/
-texmf-dist/fonts/type1/public/cm-super/sfrm1440.pfb><c:/texlive/2025/texmf-dist
-/fonts/type1/public/cm-super/sfrm2074.pfb><c:/texlive/2025/texmf-dist/fonts/typ
-e1/public/cm-super/sftt1200.pfb>
-Output written on report.pdf (6 pages, 337383 bytes).
+pe1/public/amsfonts/cm/cmr6.pfb><c:/texlive/2025/texmf-dist/fonts/type1/public/
+amsfonts/cm/cmr8.pfb><c:/texlive/2025/texmf-dist/fonts/type1/public/amsfonts/cm
+/cmsy10.pfb><c:/texlive/2025/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy8.pf
+b><c:/texlive/2025/texmf-dist/fonts/type1/public/cm-super/sfbx1728.pfb><c:/texl
+ive/2025/texmf-dist/fonts/type1/public/cm-super/sfrm1200.pfb><c:/texlive/2025/t
+exmf-dist/fonts/type1/public/cm-super/sfrm1440.pfb><c:/texlive/2025/texmf-dist/
+fonts/type1/public/cm-super/sfrm2074.pfb>
+Output written on report.pdf (4 pages, 387029 bytes).
 PDF statistics:
- 106 PDF objects out of 1000 (max. 8388607)
- 58 compressed objects within 1 object stream
+ 93 PDF objects out of 1000 (max. 8388607)
+ 48 compressed objects within 1 object stream
  0 named destinations out of 1000 (max. 500000)
- 31 words of extra memory for PDF output out of 10000 (max. 10000000)
+ 36 words of extra memory for PDF output out of 10000 (max. 10000000)
 
